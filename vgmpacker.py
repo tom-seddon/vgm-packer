@@ -48,8 +48,14 @@ import math
 import operator
 import os
 
-from modules.lz4enc import LZ4 
-from modules.huffman import Huffman
+from modules.lz4enc import LZ4
+if sys.version_info[0] > 2:
+	# not yet converted to Python 3!
+	got_huffman = False
+else:
+	from modules.huffman import Huffman
+	got_huffman = True
+        
 from modules.vgmparser import VgmStream
 
 class VgmPacker:
@@ -59,7 +65,7 @@ class VgmPacker:
 	LZ48 = True	# enable 8 bit LZ4 mode
 	OUTPUT_RAWDATA = False # output raw dumps of the data that was compressed by LZ4/Huffman
 	RLE = True # always set now.
-	ENABLE_HUFFMAN = True # optional
+	# ENABLE_HUFFMAN = True # optional
 	VERBOSE = True
 
 	def __init__(self):
@@ -196,12 +202,12 @@ class VgmPacker:
 		print(" Compressed '" + msg + "', " + str(src_size) + " into " + str(dst_size) + " bytes => " + str(ratio) + "%, level=" + str(lz4.getCompressionLevel()) + ", window=" + window_size + ", overhead=" + str(overhead) + ", size=" + str(total_size) + ", tokens=" + str(lz4.stats["tokenCount"]))
 
 
-	# from the 11 registers array, return a new byte array which is all 11 registers sets combined into one buffer
-	def combine_parts(self, registers):
-		buffer = bytearray()
-		for x in range(len(registers)):
-			buffer += registers[x]
-		return buffer
+	# # from the 11 registers array, return a new byte array which is all 11 registers sets combined into one buffer
+	# def combine_parts(self, registers):
+	# 	buffer = bytearray()
+	# 	for x in range(len(registers)):
+	# 		buffer += registers[x]
+	# 	return buffer
 
 	# from the 11 registers array, return a new bytearray of the registers combined from the given array
 	#  where combination is an array, eg. [0,3,1]
@@ -598,8 +604,6 @@ class VgmPacker:
 		# 9. If huffman is applied, the magic number is [56 47 43 80] [byte 3 bit7=1=+Huffman]
 		# We might be able to support 16-bit offsets later. WIP/TODO. Magic number would be [56 47 43 40] (plain LZ4) or [56 47 43 C0] with huffman
 
-
-
 		lz4 = LZ4()
 		level = 9
 		#window = 255 # this is for 8-bit machines after all
@@ -616,27 +620,10 @@ class VgmPacker:
 			#	lz4.setCompression(level, windowsize)
 			#	lz4.optimizedCompression(False)
 
-
-
-
 		#----------------------------------------------------------
 		# Unpack the register data into 11 separate data streams
 		#----------------------------------------------------------
 		registers = self.split_raw(data_block, True)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 		# test packer for raw data unsplit
 		if False:
@@ -783,12 +770,15 @@ if __name__ == '__main__':
 
 	print("VgmPacker.py : VGM music compressor for 8-bit CPUs")
 	print("Written in 2019 by Simon Morris, https://github.com/simondotm/vgm-packer")
+	# print("Python version: %d.%d.%d"%(sys.version_info.major,sys.version_info.minor,sys.version_info.micro))
 	print("")
 
 	epilog_string = "Notes:\n"
 	epilog_string += " Buffer size <256 bytes emits 8-bit LZ4 offsets, medium compression, faster decoding, 2Kb workspace\n"
 	epilog_string += " Buffer size >255 bytes emits 16-bit LZ4 offsets, higher compression, slower decoding, Size*8 workspace\n"
-	epilog_string += " Enabling huffman will result in slightly better compression, but slower and more variable decoding speed\n"
+
+	if got_huffman:
+		epilog_string += " Enabling huffman will result in slightly better compression, but slower and more variable decoding speed\n"
 
 	parser = argparse.ArgumentParser(
 		formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -797,7 +787,12 @@ if __name__ == '__main__':
 	parser.add_argument("input", help="VGM source file (must be single SN76489 PSG format) [input]")
 	parser.add_argument("-o", "--output", metavar="<output>", help="write VGC file <output> (default is '[input].vgc')")
 	parser.add_argument("-b", "--buffer", type=int, default=255, metavar="<n>", help="Set decoder buffer size to <n> bytes, default: 255")
-	parser.add_argument("-n", "--huffman", help="Enable huffman compression", default=False, action="store_true")
+
+	if got_huffman:
+		parser.add_argument("-n", "--huffman", help="Enable huffman compression", default=False, action="store_true")
+	else:
+		parser.set_defaults(huffman=False)
+                
 	parser.add_argument("-v", "--verbose", help="Enable verbose mode", action="store_true")
 	args = parser.parse_args()
 
@@ -814,7 +809,9 @@ if __name__ == '__main__':
 
 	packer = VgmPacker()
 	packer.VERBOSE = args.verbose
+	#LZ4.Verbose = args.verbose
 	packer.process(src, dst, args.buffer, args.huffman)
 
-
-
+# Local Variables:
+# indent-tabs-mode: t
+# End:

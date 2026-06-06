@@ -337,7 +337,7 @@ class VgmStream:
 		print("      VGM Version : " + "%x" % int(self.metadata['version']) )
 		print("VGM SN76489 clock : " + str(float(self.metadata['sn76489_clock'])/1000000) + " MHz" )
 		print("         VGM Rate : " + str(float(self.metadata['rate'])) + " Hz" )
-		print("      VGM Samples : " + str(int(self.metadata['total_samples'])) + " (" + str(int(self.metadata['total_samples'])/self.VGM_FREQUENCY) + " seconds)" )
+		print("      VGM Samples : " + str(int(self.metadata['total_samples'])) + " (" + str(int(self.metadata['total_samples'])//self.VGM_FREQUENCY) + " seconds)" )
 		print("  VGM Loop Offset : " + str(self.vgm_loop_offset) )
 		print("  VGM Loop Length : " + str(self.vgm_loop_length) )
 
@@ -539,7 +539,7 @@ class VgmStream:
 			command = self.data.read(1)
 
 			# Break if we are at the end of the file
-			if command == '':
+			if command == b'':
 				break
 
 			# 0x4f dd - Game Gear PSG stereo, write dd to port 0x06
@@ -625,7 +625,8 @@ class VgmStream:
 		byte_size = 1
 		packet_size = 0
 		play_rate = self.metadata['rate']
-		play_interval = self.VGM_FREQUENCY / play_rate
+		play_interval = self.VGM_FREQUENCY // play_rate
+		assert isinstance(play_interval,int),type(play_interval)
 		data_block = bytearray()
 		packet_block = bytearray()
 
@@ -633,6 +634,7 @@ class VgmStream:
 
 		# emit the packet data
 		for q in self.command_list:
+			assert isinstance(q['command'],bytes),(q['command'],type(q['command']))
 			
 			command = q["command"]
 			if command != struct.pack('B', 0x50):
@@ -670,7 +672,8 @@ class VgmStream:
 							wait = 	882
 					
 				if wait != 0:	
-					intervals = wait / (self.VGM_FREQUENCY / play_rate)
+					intervals = wait // (self.VGM_FREQUENCY // play_rate)
+					assert isinstance(intervals,int),type(intervals)
 					if intervals == 0:
 						print( "ERROR in data stream, wait value (" + str(wait) + ") was not divisible by play_rate (" + str((self.VGM_FREQUENCY / play_rate)) + "), bailing" )
 						return
@@ -705,7 +708,7 @@ class VgmStream:
 		header_block.extend(struct.pack('B', (packet_count >> 8) & 0xff))	
 
 		print( "    Num packets " + str(packet_count) )
-		duration = packet_count / play_rate
+		duration = packet_count // play_rate
 		duration_mm = int(duration / 60.0)
 		duration_ss = int(duration % 60.0)
 		print( "    Song duration " + str(duration) + " seconds, " + str(duration_mm) + "m" + str(duration_ss) + "s" )
@@ -731,11 +734,12 @@ class VgmStream:
 
 		# send author
 		author = self.gd3_data['artist_eng'].decode("utf_16")
-		author = author.encode('ascii', 'ignore')
 
 		# use filename if no author listed
 		if len(author) == 0:
 			author = basename(self.vgm_filename)
+
+		author = author.encode('ascii', 'ignore')
 
 		if len(author) > 254:
 			author = author[:254]
@@ -831,3 +835,7 @@ class VgmStream:
 		print("   VGM Processing : Written " + str(int(len(vgm_data))) + " bytes, GD3 tag used " + str(gd3_stream_length) + " bytes")
 		
 		print("All done.")	
+
+# Local Variables:
+# indent-tabs-mode: t
+# End:
